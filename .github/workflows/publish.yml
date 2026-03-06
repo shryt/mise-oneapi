@@ -1,0 +1,88 @@
+name: Publish Plugin Release
+
+on:
+  release:
+    types: [created, published]
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v3
+      with:
+        fetch-depth: 0
+    
+    - name: Setup Lua
+      uses: leafo/gh-action-lua@v10
+      with:
+        luaVersion: "5.1"
+    
+    - name: Verify plugin structure
+      run: |
+        test -f metadata.lua || exit 1
+        test -f hooks/backend_list_versions.lua || exit 1
+        test -f hooks/backend_install.lua || exit 1
+        test -f hooks/backend_exec_env.lua || exit 1
+        test -d lib || exit 1
+        test -f README.md || exit 1
+        echo "✓ Plugin structure verified"
+    
+    - name: Create plugin archive
+      run: |
+        VERSION=${{ github.event.release.tag_name }}
+        ARCHIVE_NAME="vfox-oneapi-${VERSION}.tar.gz"
+        
+        tar -czf "$ARCHIVE_NAME" \
+          metadata.lua \
+          hooks/ \
+          lib/ \
+          README.md \
+          DEVELOPMENT.md \
+          LICENSE \
+          tests/
+        
+        echo "Created archive: $ARCHIVE_NAME"
+        ls -lh "$ARCHIVE_NAME"
+    
+    - name: Calculate checksums
+      run: |
+        VERSION=${{ github.event.release.tag_name }}
+        ARCHIVE_NAME="vfox-oneapi-${VERSION}.tar.gz"
+        
+        sha256sum "$ARCHIVE_NAME" > checksums.txt
+        echo "SHA256 checksum:"
+        cat checksums.txt
+    
+    - name: Upload to GitHub Release
+      uses: softprops/action-gh-release@v1
+      with:
+        files: |
+          vfox-oneapi-*.tar.gz
+          checksums.txt
+      env:
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    
+    - name: Prepare registry submission
+      run: |
+        cat > vfox-registry-submission.json <<EOF
+        {
+          "name": "oneapi",
+          "description": "Intel oneAPI backend plugin for mise",
+          "author": "Version Fox Community",
+          "licenses": ["Apache-2.0"],
+          "repository": "https://github.com/version-fox/vfox-oneapi",
+          "pluginVersion": "${{ github.event.release.tag_name }}",
+          "homepage": "https://github.com/version-fox/vfox-oneapi"
+        }
+        EOF
+        
+        cat vfox-registry-submission.json
+    
+    - name: Create registry PR (Optional)
+      run: |
+        echo "To register plugin in vfox-registry:"
+        echo "1. Fork https://github.com/version-fox/vfox-plugins"
+        echo "2. Add entry to plugins.json using vfox-registry-submission.json"
+        echo "3. Create Pull Request"
+        echo ""
+        echo "See: https://github.com/version-fox/vfox-plugins for details"

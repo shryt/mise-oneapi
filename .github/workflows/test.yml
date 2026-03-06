@@ -1,0 +1,100 @@
+name: Test Intel OneAPI Plugin
+
+on:
+  push:
+    branches: [ main, dev ]
+  pull_request:
+    branches: [ main, dev ]
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ ubuntu-latest, windows-latest ]
+        lua-version: [ "5.1" ]
+    
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Setup Lua ${{ matrix.lua-version }}
+      uses: leafo/gh-action-lua@v10
+      with:
+        luaVersion: ${{ matrix.lua-version }}
+    
+    - name: Setup Luarocks
+      uses: hishamhm/gh-actions-luarocks-build@master
+      if: runner.os != 'Windows'
+    
+    - name: Install test dependencies
+      run: |
+        if [ "$RUNNER_OS" == "Linux" ]; then
+          luarocks install luaunit
+        fi
+      shell: bash
+      continue-on-error: true
+    
+    - name: Syntax check - metadata.lua
+      run: lua -c metadata.lua
+    
+    - name: Syntax check - backend hooks
+      run: |
+        lua -c hooks/backend_list_versions.lua
+        lua -c hooks/backend_install.lua
+        lua -c hooks/backend_exec_env.lua
+    
+    - name: Syntax check - lib files
+      run: |
+        lua -c lib/version.lua
+        lua -c lib/intel_api.lua
+        lua -c lib/oneapi_env.lua
+    
+    - name: Run version tests
+      run: lua tests/version_test.lua
+      continue-on-error: true
+    
+    - name: Run metadata tests
+      run: lua tests/metadata_test.lua
+      continue-on-error: true
+    
+    - name: Run Intel API tests
+      run: lua tests/intel_api_test.lua
+      continue-on-error: true
+
+    - name: Run oneAPI env tests
+      run: lua tests/oneapi_env_test.lua
+      continue-on-error: true
+    
+    - name: Verify plugin structure
+      run: |
+        test -f metadata.lua
+        test -d hooks
+        test -f hooks/backend_list_versions.lua
+        test -f hooks/backend_install.lua
+        test -f hooks/backend_exec_env.lua
+        test -d lib
+        test -f lib/version.lua
+        test -f lib/intel_api.lua
+        test -f lib/oneapi_env.lua
+        test -f README.md
+      shell: bash
+  
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v3
+    
+    - name: Setup Lua
+      uses: leafo/gh-action-lua@v10
+      with:
+        luaVersion: "5.1"
+    
+    - name: Install linter (luacheck)
+      run: |
+        luarocks install luacheck
+      continue-on-error: true
+    
+    - name: Lint Lua files
+      run: |
+        luacheck metadata.lua hooks/ lib/ || true
+      continue-on-error: true

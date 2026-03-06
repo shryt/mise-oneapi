@@ -1,0 +1,36 @@
+# Project artifacts
+dist/
+build/
+*.tar.gz
+*.zip
+
+# IDE & Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Lua/Luarocks
+rocks/
+rock_manifest
+*.rockspec
+
+# Test results
+test-results/
+coverage/
+*.lcov
+
+# OS-specific
+Thumbs.db
+*.log
+
+# Environment
+.env
+.env.local
+
+# Temporary files
+tmp/
+temp/
+cache/
